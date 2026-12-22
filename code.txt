@@ -1,0 +1,87 @@
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+
+LiquidCrystal_I2C lcd(0x27, 16, 2); // или 0x3F
+
+
+const int LIGHT_SENSOR_PIN = A0;
+const int LED_PWM[5] = {3, 5, 6, 9, 10};
+
+
+const int DARK_THRESHOLD = 300;
+const int TWILIGHT_THRESHOLD = 600;
+
+
+int sensorValue = 0;
+int targetBrightness = 0;
+int currentBrightness = 0;
+
+
+void setup() {
+  Serial.begin(9600);
+  for (int i = 0; i < 5; i++) pinMode(LED_PWM[i], OUTPUT);
+
+
+  lcd.init();
+  lcd.backlight();
+  lcd.setCursor(0, 0);
+  lcd.print("Smart Light");
+  lcd.setCursor(0, 1);
+  lcd.print("Starting...");
+  delay(1000);
+  lcd.clear();
+
+
+  Serial.println("Smart Light started");
+}
+
+
+void loop() {
+  sensorValue = analogRead(LIGHT_SENSOR_PIN);
+
+
+  if (sensorValue < DARK_THRESHOLD) {
+    targetBrightness = 255;
+  } else if (sensorValue < TWILIGHT_THRESHOLD) {
+    targetBrightness = 128;
+  } else {
+    targetBrightness = 0;
+  }
+
+
+  if (currentBrightness < targetBrightness) {
+    currentBrightness += 5;
+    if (currentBrightness > targetBrightness) currentBrightness = targetBrightness;
+  } else if (currentBrightness > targetBrightness) {
+    currentBrightness -= 5;
+    if (currentBrightness < targetBrightness) currentBrightness = targetBrightness;
+  }
+
+
+  for (int i = 0; i < 5; i++) {
+    analogWrite(LED_PWM[i], currentBrightness);
+  }
+
+
+  Serial.print("Свет: ");
+  Serial.print(sensorValue);
+  Serial.print(" | Яркость: ");
+  Serial.print(currentBrightness);
+  Serial.print(" (");
+  Serial.print(map(currentBrightness, 0, 255, 0, 100));
+  Serial.println("%)");
+
+
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("Light: ");
+  lcd.print(sensorValue);
+  lcd.setCursor(0, 1);
+  lcd.print("Bright: ");
+  lcd.print(map(currentBrightness, 0, 255, 0, 100));
+  lcd.print("% ");
+
+
+  delay(500);
+}
